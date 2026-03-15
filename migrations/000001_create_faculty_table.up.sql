@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS faculties (
+ faculty_id SERIAL PRIMARY KEY,
+ faculty_name TEXT UNIQUE NOT NULL
+);

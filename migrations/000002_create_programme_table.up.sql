@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS programme (
+ programme_id SERIAL PRIMARY KEY,
+ programme_name VARCHAR(100) UNIQUE NOT NULL
+);
