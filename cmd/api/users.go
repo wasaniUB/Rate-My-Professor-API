@@ -114,3 +114,35 @@ func (app *application) deleteUser(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("User deleted successfully\n"))
 }
+
+/* CURLS
+
+1. CREATE USER
+curl -X POST http://localhost:4000/users/create \
+-H "Content-Type: application/json" \
+-d '{
+  "first_name": "Wasani",
+  "last_name": "Castillo",
+  "programme_name": "Computer Science",
+  "email": "wasani@example.com"
+}'
+
+
+2. GET ALL USERS
+curl http://localhost:4000/users
+
+
+3. UPDATE USER
+curl -X PUT "http://localhost:4000/users/update?user_id=1" \
+-H "Content-Type: application/json" \
+-d '{
+  "first_name": "Wasani",
+  "last_name": "Castillo",
+  "programme_name": "Software Engineering",
+  "email": "wasani_new@example.com"
+}'
+
+
+4. DELETE USER
+curl -X DELETE "http://localhost:4000/users/delete?user_id=1"
+*/

@@ -107,3 +107,32 @@ func (app *application) deleteCourse(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Course deleted successfully\n"))
 }
+
+/* CURLS
+
+1. CREATE COURSE
+curl -X POST http://localhost:4000/courses/create \
+-H "Content-Type: application/json" \
+-d '{
+  "course_code": "CS101",
+  "course_name": "Introduction to Programming",
+  "faculty_id": 1
+}'
+
+
+2. GET ALL COURSES
+curl http://localhost:4000/courses
+
+
+3. UPDATE COURSE
+curl -X PUT "http://localhost:4000/courses/update?course_code=CS101" \
+-H "Content-Type: application/json" \
+-d '{
+  "course_name": "Advanced Programming",
+  "faculty_id": 1
+}'
+
+
+4. DELETE COURSE
+curl -X DELETE "http://localhost:4000/courses/delete?course_code=CS101"
+*/

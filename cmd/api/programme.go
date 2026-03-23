@@ -105,3 +105,29 @@ func (app *application) deleteProgramme(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Programme deleted successfully \n"))
 }
+
+/* CURLS
+
+1. CREATE PROGRAMME
+curl -X POST http://localhost:4000/programmes/create \
+-H "Content-Type: application/json" \
+-d '{
+  "programme_name": "Computer Science"
+}'
+
+
+2. GET ALL PROGRAMMES
+curl http://localhost:4000/programmes
+
+
+3. UPDATE PROGRAMME
+curl -X PUT "http://localhost:4000/programmes/update?programme_id=1" \
+-H "Content-Type: application/json" \
+-d '{
+  "programme_name": "Software Engineering"
+}'
+
+
+4. DELETE PROGRAMME
+curl -X DELETE "http://localhost:4000/programmes/delete?programme_id=1"
+*/

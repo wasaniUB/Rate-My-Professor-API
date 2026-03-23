@@ -105,3 +105,30 @@ func (app *application) deleteFaculty(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Faculty deleted successfully \n"))
 }
+
+/* CURLS
+
+1. CREATE FACULTY
+curl -X POST http://localhost:4000/faculties/create \
+-H "Content-Type: application/json" \
+-d '{
+  "faculty_name": "Science"
+}'
+
+
+2. GET ALL FACULTIES
+curl http://localhost:4000/faculties
+
+
+3. UPDATE FACULTY
+curl -i -X PUT "http://localhost:4000/faculties/update?faculty_id=1" \
+-H "Content-Type: application/json" \
+-d '{
+  "faculty_name": "Engineering"
+}'
+
+
+4. DELETE FACULTY
+curl -i -X DELETE "http://localhost:4000/faculties/delete?faculty_id=1"
+
+*/

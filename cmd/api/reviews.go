@@ -118,3 +118,37 @@ func (app *application) deleteReview(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Review deleted successfully\n"))
 }
+
+/* CURLS
+
+1. CREATE REVIEW
+curl -X POST http://localhost:4000/reviews/create \
+-H "Content-Type: application/json" \
+-d '{
+  "user_id": 1,
+  "lecturer_id": 1,
+  "course_code": "CS101",
+  "rating": 5,
+  "review_comment": "Excellent lecturer!"
+}'
+
+
+2. GET ALL REVIEWS
+curl http://localhost:4000/reviews
+
+
+3. UPDATE REVIEW
+curl -X PUT "http://localhost:4000/reviews/update?review_id=1" \
+-H "Content-Type: application/json" \
+-d '{
+  "user_id": 1,
+  "lecturer_id": 1,
+  "course_code": "CS101",
+  "rating": 4,
+  "review_comment": "Good lecturer"
+}'
+
+
+4. DELETE REVIEW
+curl -X DELETE "http://localhost:4000/reviews/delete?review_id=1"
+*/

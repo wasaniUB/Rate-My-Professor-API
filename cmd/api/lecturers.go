@@ -110,3 +110,33 @@ func (app *application) deleteLecturer(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Lecturer deleted successfully\n"))
 }
+
+/* CURLS
+
+1. CREATE LECTURER
+curl -X POST http://localhost:4000/lecturers/create \
+-H "Content-Type: application/json" \
+-d '{
+  "first_name": "John",
+  "last_name": "Doe",
+  "faculty": "Science"
+}'
+
+
+2. GET ALL LECTURERS
+curl http://localhost:4000/lecturers
+
+
+3. UPDATE LECTURER
+curl -X PUT "http://localhost:4000/lecturers/update?lecturer_id=1" \
+-H "Content-Type: application/json" \
+-d '{
+  "first_name": "Jane",
+  "last_name": "Doe",
+  "faculty": "Engineering"
+}'
+
+
+4. DELETE LECTURER
+curl -X DELETE "http://localhost:4000/lecturers/delete?lecturer_id=1"
+*/
