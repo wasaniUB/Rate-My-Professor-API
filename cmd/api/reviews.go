@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"time"
 )
 
 type Review struct {
@@ -20,14 +22,23 @@ func (app *application) createReview(w http.ResponseWriter, r *http.Request) {
 
 	err := json.NewDecoder(r.Body).Decode(&review)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	if review.UserID == 0 || review.LecturerID == 0 || review.CourseCode == "" || review.Rating <= 0 || review.Rating > 5 {
+		http.Error(w, "User and lecturer ID are required, including course code and a rating must be from 1 to 5", http.StatusBadRequest)
 		return
 	}
 
 	query := `INSERT INTO reviews (user_id, lecturer_id, course_code, rating, review_comment) 
 	          VALUES ($1, $2, $3, $4, $5) RETURNING review_id, created_at`
 
-	err = app.db.QueryRow(query, review.UserID, review.LecturerID, review.CourseCode, review.Rating, review.Comment).Scan(&review.ID, &review.CreatedAt)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	err = app.db.QueryRowContext(ctx, query, review.UserID, review.LecturerID, review.CourseCode, review.Rating, review.Comment).Scan(&review.ID,
+		&review.CreatedAt)
 
 	if err != nil {
 		http.Error(w, err.Error(), 500)
@@ -39,9 +50,13 @@ func (app *application) createReview(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) getReviews(w http.ResponseWriter, r *http.Request) {
-	rows, err := app.db.Query(`SELECT review_id, user_id, lecturer_id, course_code, rating, review_comment, created_at
-		FROM reviews`)
+	query := `SELECT review_id, user_id, lecturer_id, course_code, rating, review_comment, created_at
+		      FROM reviews`
 
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	rows, err := app.db.QueryContext(ctx, query)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -52,8 +67,17 @@ func (app *application) getReviews(w http.ResponseWriter, r *http.Request) {
 
 	for rows.Next() {
 		var rev Review
-		rows.Scan(&rev.ID, &rev.UserID, &rev.LecturerID, &rev.CourseCode, &rev.Rating, &rev.Comment, &rev.CreatedAt)
+		err := rows.Scan(&rev.ID, &rev.UserID, &rev.LecturerID, &rev.CourseCode, &rev.Rating, &rev.Comment, &rev.CreatedAt)
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
 		reviews = append(reviews, rev)
+	}
+
+	if err = rows.Err(); err != nil {
+		http.Error(w, err.Error(), 500)
+		return
 	}
 
 	json.NewEncoder(w).Encode(reviews)
@@ -69,14 +93,17 @@ func (app *application) updateReview(w http.ResponseWriter, r *http.Request) {
 	var review Review
 	err := json.NewDecoder(r.Body).Decode(&review)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
 
 	query := `UPDATE reviews SET user_id = $1, lecturer_id = $2, course_code = $3, rating = $4, review_comment = $5
 	          WHERE review_id = $6`
 
-	result, err := app.db.Exec(query, review.UserID, review.LecturerID, review.CourseCode, review.Rating,
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	result, err := app.db.ExecContext(ctx, query, review.UserID, review.LecturerID, review.CourseCode, review.Rating,
 		review.Comment, id)
 
 	if err != nil {
@@ -84,14 +111,20 @@ func (app *application) updateReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rowsAffected, _ := result.RowsAffected()
-	if rowsAffected == 0 {
-		http.Error(w, "Review not found\n", 404)
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		http.Error(w, err.Error(), 500)
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Review updated successfully\n"))
+	if rowsAffected == 0 {
+		http.Error(w, "Review not found", 404)
+		return
+	}
+
+	json.NewEncoder(w).Encode(map[string]string{
+		"message": "Review updated successfully",
+	})
 }
 
 func (app *application) deleteReview(w http.ResponseWriter, r *http.Request) {
@@ -103,15 +136,23 @@ func (app *application) deleteReview(w http.ResponseWriter, r *http.Request) {
 
 	query := `DELETE FROM reviews WHERE review_id = $1`
 
-	result, err := app.db.Exec(query, id)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	result, err := app.db.ExecContext(ctx, query, id)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
 
-	rowsAffected, _ := result.RowsAffected()
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+
 	if rowsAffected == 0 {
-		http.Error(w, "Review not found\n", 404)
+		http.Error(w, "Review not found", 404)
 		return
 	}
 

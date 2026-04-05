@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"time"
 )
 
 type User struct {
@@ -19,16 +21,23 @@ func (app *application) createUser(w http.ResponseWriter, r *http.Request) {
 
 	err := json.NewDecoder(r.Body).Decode(&user)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	if user.FirstName == "" || user.LastName == "" || user.Programme == "" || user.Email == "" {
+		http.Error(w, "Full name, programme, and email are required", http.StatusBadRequest)
 		return
 	}
 
 	query := `INSERT INTO users (first_name, last_name, programme_name, email)
 	          VALUES ($1, $2, $3, $4) RETURNING user_id, created_at`
 
-	err = app.db.QueryRow(query, user.FirstName, user.LastName, user.Programme, user.Email).Scan(&user.ID,
-		&user.CreatedAt)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
 
+	err = app.db.QueryRowContext(ctx, query, user.FirstName, user.LastName, user.Programme, user.Email).Scan(&user.ID,
+		&user.CreatedAt)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -39,7 +48,12 @@ func (app *application) createUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) getUsers(w http.ResponseWriter, r *http.Request) {
-	rows, err := app.db.Query(`SELECT user_id, first_name, last_name, programme_name, email, created_at FROM users`)
+	query := `SELECT user_id, first_name, last_name, programme_name, email, created_at FROM users`
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	rows, err := app.db.QueryContext(ctx, query)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -50,8 +64,17 @@ func (app *application) getUsers(w http.ResponseWriter, r *http.Request) {
 
 	for rows.Next() {
 		var u User
-		rows.Scan(&u.ID, &u.FirstName, &u.LastName, &u.Programme, &u.Email, &u.CreatedAt)
+		err := rows.Scan(&u.ID, &u.FirstName, &u.LastName, &u.Programme, &u.Email, &u.CreatedAt)
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
 		users = append(users, u)
+	}
+
+	if err = rows.Err(); err != nil {
+		http.Error(w, err.Error(), 500)
+		return
 	}
 
 	json.NewEncoder(w).Encode(users)
@@ -60,34 +83,44 @@ func (app *application) getUsers(w http.ResponseWriter, r *http.Request) {
 func (app *application) updateUser(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("user_id")
 	if id == "" {
-		http.Error(w, "Missing user id\n", http.StatusBadRequest)
+		http.Error(w, "Missing user ID\n", http.StatusBadRequest)
 		return
 	}
 
 	var user User
 	err := json.NewDecoder(r.Body).Decode(&user)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
 
-	query := `UPDATE users SET first_name = $1, last_name = $2, programme_name = $3, email = $4 WHERE user_id = $5`
+	query := `UPDATE users SET first_name = $1, last_name = $2, programme_name = $3, email = $4 
+	          WHERE user_id = $5`
 
-	result, err := app.db.Exec(query, user.FirstName, user.LastName, user.Programme, user.Email, id)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	result, err := app.db.ExecContext(ctx, query, user.FirstName, user.LastName, user.Programme, user.Email, id)
 
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
 
-	rowsAffected, _ := result.RowsAffected()
-	if rowsAffected == 0 {
-		http.Error(w, "User not found\n", 404)
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		http.Error(w, err.Error(), 500)
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("User updated successfully\n"))
+	if rowsAffected == 0 {
+		http.Error(w, "User not found", 404)
+		return
+	}
+
+	json.NewEncoder(w).Encode(map[string]string{
+		"message": "User updated successfully",
+	})
 }
 
 func (app *application) deleteUser(w http.ResponseWriter, r *http.Request) {
@@ -99,15 +132,23 @@ func (app *application) deleteUser(w http.ResponseWriter, r *http.Request) {
 
 	query := `DELETE FROM users WHERE user_id = $1`
 
-	result, err := app.db.Exec(query, id)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	result, err := app.db.ExecContext(ctx, query, id)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
 
-	rowsAffected, _ := result.RowsAffected()
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+
 	if rowsAffected == 0 {
-		http.Error(w, "User not found\n", 404)
+		http.Error(w, "User not found", 404)
 		return
 	}
 

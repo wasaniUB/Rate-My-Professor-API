@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"time"
 )
 
 type Programme struct {
@@ -15,12 +17,22 @@ func (app *application) createProgramme(w http.ResponseWriter, r *http.Request) 
 
 	err := json.NewDecoder(r.Body).Decode(&programme)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	if programme.Name == "" {
+		http.Error(w, "Programme name is required", http.StatusBadRequest)
 		return
 	}
 
 	query := `INSERT INTO programme (programme_name) VALUES ($1) RETURNING programme_id`
-	err = app.db.QueryRow(query, programme.Name).Scan(&programme.ID)
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	err = app.db.QueryRowContext(ctx, query, programme.ID, programme.Name).Scan(&programme.ID)
+
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -31,7 +43,12 @@ func (app *application) createProgramme(w http.ResponseWriter, r *http.Request) 
 }
 
 func (app *application) getProgramme(w http.ResponseWriter, r *http.Request) {
-	rows, err := app.db.Query("SELECT programme_id, programme_name FROM programme")
+	query := `SELECT programme_id, programme_name FROM programme`
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	rows, err := app.db.QueryContext(ctx, query)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -42,8 +59,17 @@ func (app *application) getProgramme(w http.ResponseWriter, r *http.Request) {
 
 	for rows.Next() {
 		var p Programme
-		rows.Scan(&p.ID, &p.Name)
+		err := rows.Scan(&p.ID, &p.Name)
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
 		programmes = append(programmes, p)
+	}
+
+	if err = rows.Err(); err != nil {
+		http.Error(w, err.Error(), 500)
+		return
 	}
 
 	json.NewEncoder(w).Encode(programmes)
@@ -65,20 +91,30 @@ func (app *application) updateProgramme(w http.ResponseWriter, r *http.Request) 
 
 	query := `UPDATE programme SET programme_name = $1 WHERE programme_id = $2`
 
-	result, err := app.db.Exec(query, programme.Name, id)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	result, err := app.db.ExecContext(ctx, query, programme.Name, id)
+
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
 
-	rowsAffected, _ := result.RowsAffected()
-	if rowsAffected == 0 {
-		http.Error(w, "Programme not found \n", 404)
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		http.Error(w, err.Error(), 500)
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Programme updated successfully \n"))
+	if rowsAffected == 0 {
+		http.Error(w, "Programme not found", 404)
+		return
+	}
+
+	json.NewEncoder(w).Encode(map[string]string{
+		"message": "Programme updated successfully",
+	})
 }
 
 func (app *application) deleteProgramme(w http.ResponseWriter, r *http.Request) {
@@ -90,15 +126,23 @@ func (app *application) deleteProgramme(w http.ResponseWriter, r *http.Request) 
 
 	query := `DELETE FROM programme WHERE programme_id = $1`
 
-	result, err := app.db.Exec(query, id)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	result, err := app.db.ExecContext(ctx, query, id)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
 
-	rowsAffected, _ := result.RowsAffected()
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+
 	if rowsAffected == 0 {
-		http.Error(w, "Programme not found \n", 404)
+		http.Error(w, "Programme not found", 404)
 		return
 	}
 

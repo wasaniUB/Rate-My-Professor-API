@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"time"
 )
 
 type Course struct {
@@ -16,13 +18,23 @@ func (app *application) createCourse(w http.ResponseWriter, r *http.Request) {
 
 	err := json.NewDecoder(r.Body).Decode(&course)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
 
-	query := `INSERT INTO courses (course_code, faculty_id, course_name) VALUES ($1, $2, $3) RETURNING course_code`
+	if course.Code == "" || course.Name == "" || course.FacultyID == 0 {
+		http.Error(w, "Course faculty and name are required", http.StatusBadRequest)
+		return
+	}
 
-	err = app.db.QueryRow(query, course.Code, course.FacultyID, course.Name).Scan(&course.Code)
+	query := `INSERT INTO courses (course_code, faculty_id, course_name)
+              VALUES ($1, $2, $3) RETURNING course_code`
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	err = app.db.QueryRowContext(ctx, query, course.Code, course.FacultyID, course.Name).Scan(&course.Code)
+
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -33,7 +45,13 @@ func (app *application) createCourse(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) getCourses(w http.ResponseWriter, r *http.Request) {
-	rows, err := app.db.Query(`SELECT course_code, faculty_id, course_name FROM courses`)
+	query := `SELECT course_code, faculty_id, course_name FROM courses 
+	          ORDER BY course_code`
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	rows, err := app.db.QueryContext(ctx, query)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -44,8 +62,17 @@ func (app *application) getCourses(w http.ResponseWriter, r *http.Request) {
 
 	for rows.Next() {
 		var c Course
-		rows.Scan(&c.Code, &c.FacultyID, &c.Name)
+		err := rows.Scan(&c.Code, &c.FacultyID, &c.Name)
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
 		courses = append(courses, c)
+	}
+
+	if err = rows.Err(); err != nil {
+		http.Error(w, err.Error(), 500)
+		return
 	}
 
 	json.NewEncoder(w).Encode(courses)
@@ -54,58 +81,75 @@ func (app *application) getCourses(w http.ResponseWriter, r *http.Request) {
 func (app *application) updateCourse(w http.ResponseWriter, r *http.Request) {
 	code := r.URL.Query().Get("course_code")
 	if code == "" {
-		http.Error(w, "Missing course code\n", http.StatusBadRequest)
+		http.Error(w, "Missing course code", http.StatusBadRequest)
 		return
 	}
 
 	var course Course
 	err := json.NewDecoder(r.Body).Decode(&course)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
 
 	query := `UPDATE courses SET faculty_id = $1, course_name = $2 WHERE course_code = $3`
 
-	result, err := app.db.Exec(query, course.FacultyID, course.Name, code)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	result, err := app.db.ExecContext(ctx, query, course.FacultyID, course.Name, code)
+
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
 
-	rowsAffected, _ := result.RowsAffected()
-	if rowsAffected == 0 {
-		http.Error(w, "Course not found\n", 404)
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		http.Error(w, err.Error(), 500)
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Course updated successfully\n"))
+	if rowsAffected == 0 {
+		http.Error(w, "Course not found", 404)
+		return
+	}
+
+	json.NewEncoder(w).Encode(map[string]string{
+		"message": "Course updated successfully",
+	})
 }
 
 func (app *application) deleteCourse(w http.ResponseWriter, r *http.Request) {
 	code := r.URL.Query().Get("course_code")
 	if code == "" {
-		http.Error(w, "Missing course code\n", http.StatusBadRequest)
+		http.Error(w, "Missing course code", http.StatusBadRequest)
 		return
 	}
 
 	query := `DELETE FROM courses WHERE course_code = $1`
 
-	result, err := app.db.Exec(query, code)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	result, err := app.db.ExecContext(ctx, query, code)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
 
-	rowsAffected, _ := result.RowsAffected()
-	if rowsAffected == 0 {
-		http.Error(w, "Course not found\n", 404)
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		http.Error(w, err.Error(), 500)
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Course deleted successfully\n"))
+	if rowsAffected == 0 {
+		http.Error(w, "Course not found", 404)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 /* CURLS
