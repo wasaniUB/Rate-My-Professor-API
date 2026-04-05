@@ -33,7 +33,7 @@ func (app *application) createCourse(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 
-	err = app.db.QueryRowContext(ctx, query, course.Code, course.FacultyID, course.Name).Scan(&course.Code)
+	err = app.db.QueryRowContext(ctx, query, course.FacultyID, course.Name).Scan(&course.Code)
 
 	if err != nil {
 		http.Error(w, err.Error(), 500)
@@ -149,7 +149,8 @@ func (app *application) deleteCourse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("Course deleted successfully \n"))
 }
 
 /* CURLS

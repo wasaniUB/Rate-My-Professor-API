@@ -31,7 +31,7 @@ func (app *application) createProgramme(w http.ResponseWriter, r *http.Request) 
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 
-	err = app.db.QueryRowContext(ctx, query, programme.ID, programme.Name).Scan(&programme.ID)
+	err = app.db.QueryRowContext(ctx, query, programme.Name).Scan(&programme.ID)
 
 	if err != nil {
 		http.Error(w, err.Error(), 500)
@@ -108,7 +108,7 @@ func (app *application) updateProgramme(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if rowsAffected == 0 {
-		http.Error(w, "Programme not found", 404)
+		http.Error(w, "Programme not found \n", 404)
 		return
 	}
 
@@ -142,7 +142,7 @@ func (app *application) deleteProgramme(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if rowsAffected == 0 {
-		http.Error(w, "Programme not found", 404)
+		http.Error(w, "Programme not found \n", 404)
 		return
 	}
 

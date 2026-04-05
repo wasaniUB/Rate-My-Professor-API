@@ -31,7 +31,7 @@ func (app *application) createFaculty(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 
-	err = app.db.QueryRowContext(ctx, query, faculty.ID, faculty.Name).Scan(&faculty.ID)
+	err = app.db.QueryRowContext(ctx, query, faculty.Name).Scan(&faculty.ID)
 
 	if err != nil {
 		http.Error(w, err.Error(), 500)
@@ -89,7 +89,7 @@ func (app *application) updateFaculty(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	query := `UPDATE faculties SET faculty_name = $1 WHERE course_code = $2`
+	query := `UPDATE faculties SET faculty_name = $1 WHERE faculty_id = $2`
 
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
@@ -146,7 +146,8 @@ func (app *application) deleteFaculty(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("Faculty deleted successfully \n"))
 }
 
 /* CURLS

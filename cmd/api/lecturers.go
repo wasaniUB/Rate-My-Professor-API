@@ -33,7 +33,7 @@ func (app *application) createLecturer(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 
-	err = app.db.QueryRowContext(ctx, query, lecturer.ID, lecturer.FirstName, lecturer.LastName, lecturer.Faculty).Scan(&lecturer.ID)
+	err = app.db.QueryRowContext(ctx, query, lecturer.FirstName, lecturer.LastName, lecturer.Faculty).Scan(&lecturer.ID)
 
 	if err != nil {
 		http.Error(w, err.Error(), 500)
@@ -78,7 +78,7 @@ func (app *application) getLecturers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) updateLecturer(w http.ResponseWriter, r *http.Request) {
-	id := r.URL.Query().Get("lectuer_id")
+	id := r.URL.Query().Get("lecturer_id")
 	if id == "" {
 		http.Error(w, "Missing lecturer ID", http.StatusBadRequest)
 		return
@@ -110,7 +110,7 @@ func (app *application) updateLecturer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if rowsAffected == 0 {
-		http.Error(w, "Lecturer not found", 404)
+		http.Error(w, "Lecturer not found\n", 404)
 		return
 	}
 
@@ -144,11 +144,12 @@ func (app *application) deleteLecturer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if rowsAffected == 0 {
-		http.Error(w, "Lecturer not found", 404)
+		http.Error(w, "Lecturer not found \n", 404)
 		return
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("Lecturer deleted successfully \n"))
 }
 
 /* CURLS
